@@ -524,7 +524,7 @@
           <span class="brand-sub">안동 및 인근 지역 업소용 주류 직배송</span>
         </div>
       </div>
-      <div class="mode-switch" role="tablist" aria-label="화면 모드 전환">
+      <div class="mode-switch hidden" id="mode-switch" role="tablist" aria-label="화면 모드 전환">
         <button class="mode-btn active" id="btn-mode-public" onclick="setMode('public')">홈페이지</button>
         <button class="mode-btn" id="btn-mode-admin" onclick="setMode('admin')">관리 모드</button>
       </div>
@@ -685,10 +685,21 @@
               <label for="f-memo">희망 품목 · 문의 내용</label>
               <textarea id="f-memo" placeholder="예: 다음 주 오픈 예정입니다. 수입주류 및 국산·수입 생맥주 설치 상담 받고 싶습니다."></textarea>
             </div>
-            <div class="form-full">
-              <button type="submit" class="btn btn-dark" style="width:100%;">상담 신청 접수하기</button>
+            <div class="form-full" style="display:flex; flex-direction:column; gap:10px;">
+              <button type="submit" class="btn btn-dark" style="width:100%;">문자로 상담 신청 보내기 (010-3544-9852)</button>
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+                <a class="btn btn-outline" href="tel:054-859-1415" style="text-align:center;">📞 대표전화 054-859-1415</a>
+                <a class="btn btn-outline" href="tel:010-3544-9852" style="text-align:center;">📱 휴대폰 010-3544-9852</a>
+              </div>
             </div>
           </form>
+          <div id="consult-fallback" class="hidden" style="margin-top:14px; padding:12px 14px; border-radius:10px; background:var(--cream); border:1px solid var(--line); font-size:13px; line-height:1.6;">
+            <strong>📱 문자 앱이 자동으로 열리지 않았나요?</strong> (PC 접속 등)<br />
+            아래 버튼을 눌러 내용을 복사하신 뒤 <strong>010-3544-9852</strong>로 문자 주시거나, <strong>054-859-1415</strong>로 전화 주세요.
+            <div style="margin-top:8px; display:flex; gap:8px; flex-wrap:wrap;">
+              <button type="button" class="btn btn-primary btn-sm" onclick="copyConsultMsg()">상담 내용 복사하기</button>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -1086,23 +1097,36 @@
         : `<p style="margin:0; color:var(--ink-muted); font-size:13.5px;">등록된 공지사항이 없습니다.</p>`;
     }
 
+    let lastConsultMsg = "";
+
     function submitConsult(e) {
       e.preventDefault();
+      const store = document.getElementById("f-store").value.trim();
+      const region = document.getElementById("f-region").value;
+      const biz = document.getElementById("f-biz").value;
+      const phone = document.getElementById("f-phone").value.trim();
+      const memo = document.getElementById("f-memo").value.trim();
+
       const inquiries = readStore(LS_KEYS.inquiries, []);
-      const item = {
+      inquiries.unshift({
         id: "inq_" + Date.now(),
-        store: document.getElementById("f-store").value.trim(),
-        region: document.getElementById("f-region").value,
-        biz: document.getElementById("f-biz").value,
-        phone: document.getElementById("f-phone").value.trim(),
-        memo: document.getElementById("f-memo").value.trim(),
+        store, region, biz, phone, memo,
         status: "신규",
         createdAt: new Date().toISOString().slice(0, 10)
-      };
-      inquiries.unshift(item);
+      });
       writeStore(LS_KEYS.inquiries, inquiries);
-      e.target.reset();
-      showToast("상담 신청이 접수됐어요! 관리 모드에서 확인하실 수 있어요.");
+
+      lastConsultMsg = `[안동주류판매 납품상담]\n상호: ${store}\n지역: ${region}\n업종: ${biz}\n연락처: ${phone}\n내용: ${memo || "상담 요청"}`;
+      document.getElementById("consult-fallback").classList.remove("hidden");
+      showToast("문자 작성 화면으로 연결합니다!");
+      window.location.href = "sms:010-3544-9852?body=" + encodeURIComponent(lastConsultMsg);
+    }
+
+    function copyConsultMsg() {
+      if (!lastConsultMsg) return;
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(lastConsultMsg).then(() => showToast("상담 내용을 복사했어요!"));
+      }
     }
 
     function renderAdmin() {
@@ -1286,6 +1310,9 @@
     }
 
     (function init() {
+      if (new URLSearchParams(location.search).get("admin") === "1") {
+        document.getElementById("mode-switch").classList.remove("hidden");
+      }
       renderSite();
       renderProducts();
       renderBiz();
