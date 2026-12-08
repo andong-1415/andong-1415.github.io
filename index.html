@@ -507,6 +507,82 @@
     .status-badge.done { background: var(--ok-soft); color: var(--ok); }
     .row-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
 
+    /* 관리 모드: 공개 · 반영 안내 */
+    .step-chips {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+    .step-chip {
+      font-size: 12px;
+      font-weight: 700;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      color: var(--ink-muted);
+    }
+    .step-chip.done {
+      background: var(--accent-soft);
+      border-color: rgba(180, 83, 9, 0.25);
+      color: var(--accent-ink);
+    }
+    .step-arrow { color: var(--ink-muted); font-size: 12px; }
+    .publish-status { font-size: 13.5px; }
+    .publish-status.error { color: var(--danger); font-weight: 700; }
+    .publish-counts { margin-top: 6px; font-size: 13.5px; color: var(--ink-muted); }
+    .publish-counts strong { color: var(--ink); }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+    .json-details { margin-top: 4px; }
+    .json-details summary {
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--accent-ink);
+    }
+    .json-box {
+      margin: 8px 0 0;
+      max-height: 260px;
+      overflow: auto;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      font-size: 11.5px;
+      line-height: 1.5;
+      white-space: pre;
+    }
+    .note-muted {
+      margin: 10px 0 0;
+      font-size: 12.5px;
+      color: var(--ink-muted);
+      line-height: 1.6;
+    }
+    .note-muted code, .json-details code {
+      font-size: 11.5px;
+      background: var(--surface-alt);
+      padding: 1px 4px;
+      border-radius: 4px;
+    }
+    .preview-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 10px;
+      padding: 10px 14px;
+      border-radius: 12px;
+      background: var(--accent-soft);
+      border: 1px dashed rgba(180, 83, 9, 0.45);
+      color: var(--accent-ink);
+      font-size: 12.5px;
+      font-weight: 600;
+      line-height: 1.5;
+    }
+
     footer {
       margin-top: 34px;
       padding-top: 18px;
@@ -536,6 +612,11 @@
   <main class="container">
     <!-- PUBLIC VIEW -->
     <div id="view-public">
+      <div id="preview-bar" class="preview-bar hidden" role="status">
+        <span id="preview-bar-text">내 초안 미리보기 중 · 방문자에게는 아직 보이지 않습니다</span>
+        <button type="button" class="btn btn-outline btn-sm" onclick="showPublished()">실제 홈페이지 보기</button>
+      </div>
+
       <nav class="quick-nav" aria-label="바로가기">
         <a class="nav-chip" href="#sec-strengths">회사 강점</a>
         <a class="nav-chip" href="#sec-products">취급 품목</a>
@@ -725,16 +806,49 @@
       <div class="admin-banner">
         <div>
           <strong>🛠️ 대표님 · 피여사 관리 모드</strong><br />
-          여기서 공지·품목·회사 정보를 고치면 홈페이지에 바로 반영되고, 피여사에게 말로 시키셔도 똑같이 관리돼요.
+          여기서 쓰신 내용은 <strong>이 브라우저의 ‘초안’</strong>으로만 저장됩니다. 실제 홈페이지 방문자에게 보이게 하려면 아래 <strong>1번 공개 · 반영</strong>에서 <strong>[피여사에게 반영 요청 복사]</strong>를 누르고, 복사된 내용을 피여사 채팅에 붙여넣어 주세요. 피여사가 홈페이지 원본 데이터(data.json)에 반영해 배포합니다.
         </div>
-        <a class="btn btn-dark btn-sm" href="prompt:안동주류판매(주) 홈페이지에 공지나 취급품목 내용을 업데이트해줘">피여사에게 수정 시키기</a>
       </div>
+
+      <section class="section" id="sec-publish">
+        <div class="section-head">
+          <div>
+            <h2 class="section-title">1. 공개 · 반영</h2>
+            <p class="section-sub">초안 작성 → 반영 요청 → 피여사가 홈페이지에 배포 (3단계)</p>
+          </div>
+        </div>
+        <div class="card">
+          <div class="step-chips">
+            <span class="step-chip done">① 초안 작성 (아래 2~6번)</span>
+            <span class="step-arrow">→</span>
+            <span class="step-chip">② 반영 요청 복사</span>
+            <span class="step-arrow">→</span>
+            <span class="step-chip">③ 피여사가 배포</span>
+          </div>
+          <div class="publish-status" id="adm-publish-status">공개 내용을 불러오는 중…</div>
+          <div class="publish-counts" id="adm-publish-counts"></div>
+          <div class="btn-row">
+            <button type="button" class="btn btn-primary btn-sm" onclick="copyPublishRequest()">📋 피여사에게 반영 요청 복사</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="copyDraftJson()">JSON만 복사</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="reloadContent()">공개 내용 새로고침</button>
+            <button type="button" class="btn btn-outline btn-sm" style="color:var(--danger);" onclick="resetDraft()">초안 되돌리기</button>
+          </div>
+          <details class="json-details">
+            <summary>반영될 data.json 보기</summary>
+            <pre class="json-box" id="adm-json-preview"></pre>
+          </details>
+          <p class="note-muted">
+            복사한 내용을 피여사 채팅에 붙여넣으면 피여사가 <code>data.json</code>에 반영하고 GitHub 배포까지 마칩니다.
+            대표님이 GitHub를 직접 쓰실 때는 이 JSON을 저장소의 <code>data.json</code> 파일에 그대로 붙여넣고 커밋하시면 됩니다.
+          </p>
+        </div>
+      </section>
 
       <section class="section">
         <div class="section-head">
           <div>
-            <h2 class="section-title">1. 접수된 거래·납품 상담 (<span id="adm-inq-count">0</span>건)</h2>
-            <p class="section-sub">방문자가 남긴 상담 내역을 확인하고 진행 상태를 표시해 두세요.</p>
+            <h2 class="section-title">2. 상담 신청 내역 (<span id="adm-inq-count">0</span>건)</h2>
+            <p class="section-sub">이 목록은 <strong>이 브라우저에서 상담 폼을 보냈을 때만</strong> 쌓입니다. 실제 접수는 방문자가 보낸 문자(010-3544-9852)로 확인하세요.</p>
           </div>
         </div>
         <div class="card" id="adm-inq-list"></div>
@@ -743,8 +857,8 @@
       <section class="section">
         <div class="section-head">
           <div>
-            <h2 class="section-title">2. 공지사항 관리</h2>
-            <p class="section-sub">휴무 안내, 신제품 입고, 성수기 배송 공지를 바로 올리세요.</p>
+            <h2 class="section-title">3. 공지사항</h2>
+            <p class="section-sub">휴무 안내, 신제품 입고, 성수기 배송 공지를 초안에 올려 두세요(방문자 반영은 1번에서).</p>
           </div>
         </div>
         <div class="card">
@@ -762,7 +876,7 @@
               <textarea id="adm-n-body" required placeholder="사장님들께 안내할 내용을 적어주세요."></textarea>
             </div>
             <div class="form-full">
-              <button type="submit" class="btn btn-primary btn-sm">공지 등록하기</button>
+              <button type="submit" class="btn btn-primary btn-sm">공지 초안에 추가하기</button>
             </div>
           </form>
           <div id="adm-notice-list" style="margin-top:16px;"></div>
@@ -772,8 +886,8 @@
       <section class="section">
         <div class="section-head">
           <div>
-            <h2 class="section-title">3. 취급 품목 관리</h2>
-            <p class="section-sub">새 품목을 추가하거나 일시 품절·숨김 처리할 수 있어요.</p>
+            <h2 class="section-title">4. 취급 품목</h2>
+            <p class="section-sub">새 품목을 넣거나 일시 품절·숨김 처리해 두세요(방문자 반영은 1번에서).</p>
           </div>
         </div>
         <div class="card">
@@ -798,7 +912,7 @@
               <input id="adm-p-desc" required placeholder="예: 하이볼 기주 인기 1위 · 토닉워터와 함께 공급" />
             </div>
             <div class="form-full">
-              <button type="submit" class="btn btn-primary btn-sm">품목 추가하기</button>
+              <button type="submit" class="btn btn-primary btn-sm">품목 초안에 추가하기</button>
             </div>
           </form>
           <div id="adm-product-list" style="margin-top:16px;"></div>
@@ -808,8 +922,8 @@
       <section class="section">
         <div class="section-head">
           <div>
-            <h2 class="section-title">4. 회사 기본 정보 수정</h2>
-            <p class="section-sub">대표번호·배송 권역·영업시간이 바뀌면 바로 고쳐 주세요.</p>
+            <h2 class="section-title">5. 회사 기본 정보</h2>
+            <p class="section-sub">대표번호·배송 권역·영업시간이 바뀌면 초안에서 고쳐 주세요(방문자 반영은 1번에서).</p>
           </div>
         </div>
         <div class="card">
@@ -827,7 +941,7 @@
               <input id="adm-s-hours" required />
             </div>
             <div class="form-full">
-              <button type="submit" class="btn btn-dark btn-sm">기본 정보 저장</button>
+              <button type="submit" class="btn btn-dark btn-sm">기본 정보 초안에 저장</button>
             </div>
           </form>
         </div>
@@ -835,8 +949,8 @@
       <section class="section">
         <div class="section-head">
           <div>
-            <h2 class="section-title">5. 주류 상식 · 스토리 관리</h2>
-            <p class="section-sub">주 1회 피여사가 새 글을 올려드리며, 대표님도 직접 올리실 수 있어요.</p>
+            <h2 class="section-title">6. 주류 상식 · 스토리</h2>
+            <p class="section-sub">주 1회 피여사가 새 글을 올려드리며, 대표님도 초안에 직접 쓰실 수 있어요(방문자 반영은 1번에서).</p>
           </div>
         </div>
         <div class="card">
@@ -854,7 +968,7 @@
               <textarea id="adm-st-body" required placeholder="손님·사장님께 유익한 주류 상식을 적어주세요."></textarea>
             </div>
             <div class="form-full">
-              <button type="submit" class="btn btn-primary btn-sm">스토리 등록하기</button>
+              <button type="submit" class="btn btn-primary btn-sm">스토리 초안에 추가하기</button>
             </div>
           </form>
           <div id="adm-story-list" style="margin-top:16px;"></div>
@@ -866,37 +980,42 @@
   <div class="toast" id="toast"></div>
 
   <script>
-    const DEFAULT_SITE = {
-      company: "안동주류판매(주)",
-      tel: "054-859-1415",
-      area: "안동 및 인근 지역",
-      hours: "평일 09:00 ~ 18:00 (긴급 배송 별도 협의)"
+    /* ================================================================
+       콘텐츠 구조 (2026-12-09 개편)
+       · 공개 홈페이지의 원본 데이터는 같은 폴더의 data.json 하나입니다.
+         방문자 브라우저는 이 파일을 읽어 공지·취급 품목·주류상식을 그립니다.
+       · 관리 모드(?admin=1)에서 고친 내용은 data.json을 건드리지 않고
+         '내 초안'(이 브라우저의 localStorage)에만 저장됩니다. → 미리보기 전용
+       · 실제 방문자 화면 반영은 관리 모드 1번 카드의
+         [피여사에게 반영 요청 복사] → 피여사가 data.json에 반영하고 배포.
+       ================================================================ */
+
+    const CONTENT_URL = "data.json";
+
+    const LS_KEYS = {
+      draft: "andong_draft_v2",
+      inquiries: "andong_inquiries",
+      legacySite: "andong_site_info",
+      legacyNotices: "andong_notices",
+      legacyProducts: "andong_products",
+      legacyStories: "andong_stories"
     };
 
-    const DEFAULT_NOTICES = [
-      {
-        id: "n1",
-        date: "2026-12-05",
-        title: "안동 및 인근 지역 신규 개업 업장 초기 세팅 상담 접수",
-        body: "연말·연초 신규 오픈을 준비 중인 음식점·주점 사장님께 업종별 맞춤 주류 구성과 신속한 첫 납품을 지원해 드립니다."
+    const EMPTY_CONTENT = {
+      version: 1,
+      updated: "",
+      site: {
+        company: "안동주류판매(주)",
+        tel: "054-859-1415",
+        area: "안동 및 인근 지역",
+        hours: "평일 09:00 ~ 18:00 (긴급 배송 별도 협의)"
       },
-      {
-        id: "n2",
-        date: "2026-12-01",
-        title: "겨울 성수기 피크타임 추가 배송 안내",
-        body: "연말 모임이 많은 금·토요일 주류 소진 시 대표번호로 연락 주시면 지역 배송 동선에 맞춰 빠르게 보충해 드립니다."
-      }
-    ];
+      notices: [],
+      products: [],
+      stories: []
+    };
 
-    const DEFAULT_PRODUCTS = [
-      { id: "p1", cat: "소주", name: "참소주 · 참이슬 · 진로 · 새로 등", desc: "지역 업소 회전율 1순위 핵심 소주 라인업 박스 공급", active: true },
-      { id: "p2", cat: "국산·수입 맥주", name: "카스 · 테라 · 켈리 · 클라우드 등", desc: "대중적인 국산 병·캔맥주 상시 재고 보유 및 정기 납품", active: true },
-      { id: "p3", cat: "국산·수입 맥주", name: "아사히 · 칭따오 · 기린 · 하이네켄 등", desc: "이자카야·중식당·호프 매장 맞춤형 수입 맥주 병·캔 공급", active: true },
-      { id: "p4", cat: "생맥주(케그)", name: "국산·수입 생맥주 케그 (20L) 등", desc: "국산·수입 생맥주 신규·추가 설치 상담 및 케그 공급", active: true },
-      { id: "p5", cat: "위스키·양주", name: "발렌타인 · 조니워커 · 글렌피딕 등", desc: "정식 통관 정품 위스키 · 바/다이닝용 싱글몰트 및 블렌디드", active: true },
-      { id: "p6", cat: "와인·사케", name: "업소용 하우스 와인 · 사케 팩/병 등", desc: "양식당·이자카야 메뉴 페어링에 맞춘 가성비 및 프리미엄 라인", active: true },
-      { id: "p7", cat: "하이볼·음료", name: "하이볼 기주 · 토닉워터 · 탄산수 등", desc: "산토리·짐빔·얼그레이 시럽·토닉류 등 매장 인기 하이볼 세트", active: true }
-    ];
+    const CATS = ["전체", "소주", "국산·수입 맥주", "생맥주(케그)", "위스키·양주", "와인·사케", "하이볼·음료"];
 
     const BIZ_GUIDES = {
       "고깃집·한식": {
@@ -946,30 +1065,20 @@
       }
     };
 
-    const DEFAULT_STORIES = [
-      {
-        id: "st1",
-        tag: "매장팁",
-        date: "2026-12-06",
-        title: "겨울철 주류 보관, 창고 온도만 신경 써도 맛이 다릅니다",
-        body: "소주·맥주는 영하로 떨어지면 병이 얼거나 탁해질 수 있고, 와인은 온도 변화에 민감합니다. 겨울철 실외·외풍 창고에 두실 때는 바닥에서 띄워 보관하고 직사광선과 난방기 바로 옆을 피해 주세요."
-      },
-      {
-        id: "st2",
-        tag: "수입주류",
-        date: "2026-12-06",
-        title: "고깃집·호프에서 하이볼 객단가를 올리는 가장 쉬운 방법",
-        body: "복잡한 재료보다 기본 위스키 기주 1~2종과 탄산감 좋은 토닉워터, 큰 얼음만 갖춰도 충분합니다. 메뉴판에 '깔끔한 기본 하이볼'과 '달콤한 유자/얼그레이 하이볼' 두 가지만 두면 첫 잔 주문율이 눈에 띄게 오릅니다."
-      }
-    ];
+    /* ---------- 상태 ---------- */
+    let PUBLISHED = null;        // data.json에서 읽은 공개 내용
+    let PUBLISHED_ERROR = false; // data.json을 못 읽었는지
+    let draft = null;            // 내 초안 (localStorage)
+    let previewDraft = false;    // 공개 화면에 초안을 그릴지
+    let currentMode = "public";
+    let currentCat = "전체";
+    let currentBiz = "고깃집·한식";
+    let lastConsultMsg = "";
 
-    const LS_KEYS = {
-      site: "andong_site_info",
-      notices: "andong_notices",
-      products: "andong_products",
-      stories: "andong_stories",
-      inquiries: "andong_inquiries"
-    };
+    /* ---------- 공통 도우미 ---------- */
+    function clone(value) {
+      return JSON.parse(JSON.stringify(value));
+    }
 
     function readStore(key, fallback) {
       try {
@@ -983,32 +1092,248 @@
     function writeStore(key, value) {
       try {
         localStorage.setItem(key, JSON.stringify(value));
-      } catch (e) {}
+        return true;
+      } catch (e) {
+        return false;
+      }
     }
 
-    let currentCat = "전체";
-    let currentBiz = "고깃집·한식";
+    function removeStore(key) {
+      try { localStorage.removeItem(key); } catch (e) {}
+    }
+
+    function pad2(n) {
+      return n < 10 ? "0" + n : "" + n;
+    }
+
+    function todayISO() {
+      const d = new Date();
+      return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate());
+    }
+
+    function formatDateTime(iso) {
+      if (!iso) return "-";
+      const d = new Date(iso);
+      if (isNaN(d.getTime())) return String(iso);
+      return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()) +
+        " " + pad2(d.getHours()) + ":" + pad2(d.getMinutes());
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
 
     function showToast(msg) {
       const el = document.getElementById("toast");
       el.textContent = msg;
       el.classList.add("show");
       clearTimeout(window._toastTimer);
-      window._toastTimer = setTimeout(() => el.classList.remove("show"), 2400);
+      window._toastTimer = setTimeout(function () { el.classList.remove("show"); }, 2400);
     }
 
-    function setMode(mode) {
-      const isAdmin = mode === "admin";
-      document.getElementById("view-public").classList.toggle("hidden", isAdmin);
-      document.getElementById("view-admin").classList.toggle("hidden", !isAdmin);
-      document.getElementById("btn-mode-public").classList.toggle("active", !isAdmin);
-      document.getElementById("btn-mode-admin").classList.toggle("active", isAdmin);
-      try { sessionStorage.setItem("andong_mode", mode); } catch (e) {}
-      if (isAdmin) renderAdmin();
+    /* ---------- 데이터 정리 ---------- */
+    function normalizeSite(src, base) {
+      const out = Object.assign({}, base);
+      if (src && typeof src === "object") {
+        ["company", "tel", "area", "hours"].forEach(function (k) {
+          if (typeof src[k] === "string" && src[k].trim()) out[k] = src[k].trim();
+        });
+      }
+      return out;
+    }
+
+    function normalizeList(list, kind) {
+      const rows = Array.isArray(list) ? list : [];
+      const out = [];
+      rows.forEach(function (x, i) {
+        if (!x || typeof x !== "object") return;
+        let id = String(x.id == null ? "" : x.id).replace(/[^A-Za-z0-9_-]/g, "");
+        if (!id) id = kind.charAt(0) + "_" + i;
+        if (kind === "products") {
+          if (!String(x.name == null ? "" : x.name).trim()) return;
+          out.push({
+            id: id,
+            cat: String(x.cat || "기타").trim(),
+            name: String(x.name).trim(),
+            desc: String(x.desc == null ? "" : x.desc).trim(),
+            active: x.active !== false
+          });
+        } else if (kind === "notices") {
+          if (!String(x.title == null ? "" : x.title).trim()) return;
+          out.push({
+            id: id,
+            date: String(x.date == null ? "" : x.date).trim(),
+            title: String(x.title).trim(),
+            body: String(x.body == null ? "" : x.body).trim()
+          });
+        } else {
+          if (!String(x.title == null ? "" : x.title).trim()) return;
+          out.push({
+            id: id,
+            tag: String(x.tag || "주류상식").trim(),
+            date: String(x.date == null ? "" : x.date).trim(),
+            title: String(x.title).trim(),
+            body: String(x.body == null ? "" : x.body).trim()
+          });
+        }
+      });
+      return out;
+    }
+
+    function normalizeContent(raw) {
+      const base = clone(EMPTY_CONTENT);
+      if (!raw || typeof raw !== "object") return base;
+      base.version = Number(raw.version) || 1;
+      base.updated = typeof raw.updated === "string" ? raw.updated : "";
+      base.site = normalizeSite(raw.site, base.site);
+      base.notices = normalizeList(raw.notices, "notices");
+      base.products = normalizeList(raw.products, "products");
+      base.stories = normalizeList(raw.stories, "stories");
+      return base;
+    }
+
+    function normalizeDraft(raw, base) {
+      const src = (raw && typeof raw === "object") ? raw : {};
+      return {
+        savedAt: typeof src.savedAt === "string" ? src.savedAt : "",
+        migrated: !!src.migrated,
+        site: normalizeSite(src.site, base.site),
+        notices: normalizeList(Array.isArray(src.notices) ? src.notices : base.notices, "notices"),
+        products: normalizeList(Array.isArray(src.products) ? src.products : base.products, "products"),
+        stories: normalizeList(Array.isArray(src.stories) ? src.stories : base.stories, "stories")
+      };
+    }
+
+    /* ---------- 읽기 / 저장 ---------- */
+    function publishedContent() {
+      return PUBLISHED || clone(EMPTY_CONTENT);
+    }
+
+    function content() {
+      if (previewDraft && draft) return draft;
+      return publishedContent();
+    }
+
+    function ensureDraft() {
+      if (!draft) {
+        const base = publishedContent();
+        draft = {
+          savedAt: "",
+          migrated: false,
+          site: clone(base.site),
+          notices: clone(base.notices),
+          products: clone(base.products),
+          stories: clone(base.stories)
+        };
+      }
+      return draft;
+    }
+
+    function saveDraft() {
+      if (!draft) return false;
+      draft.savedAt = new Date().toISOString();
+      const ok = writeStore(LS_KEYS.draft, draft);
+      if (!ok) showToast("브라우저 저장 공간이 부족해 초안을 저장하지 못했어요.");
+      return ok;
+    }
+
+    function loadDraftFromStore() {
+      const raw = readStore(LS_KEYS.draft, null);
+      if (!raw || typeof raw !== "object") return null;
+      return normalizeDraft(raw, publishedContent());
+    }
+
+    // 2026-12-09 이전 버전은 localStorage 개별 키(andong_notices 등)에만 저장했다.
+    // 그때 남긴 편집 내용이 있으면 새 초안으로 옮겨 준다. (원래 키는 지우지 않음)
+    function migrateLegacyDraft() {
+      if (draft) return;
+      const legacy = {
+        site: readStore(LS_KEYS.legacySite, null),
+        notices: readStore(LS_KEYS.legacyNotices, null),
+        products: readStore(LS_KEYS.legacyProducts, null),
+        stories: readStore(LS_KEYS.legacyStories, null)
+      };
+      if (!legacy.site && !legacy.notices && !legacy.products && !legacy.stories) return;
+      const base = publishedContent();
+      draft = {
+        savedAt: new Date().toISOString(),
+        migrated: true,
+        site: normalizeSite(legacy.site, base.site),
+        notices: normalizeList(legacy.notices || base.notices, "notices"),
+        products: normalizeList(legacy.products || base.products, "products"),
+        stories: normalizeList(legacy.stories || base.stories, "stories")
+      };
+      writeStore(LS_KEYS.draft, draft);
+    }
+
+    /* ---------- 초안 ↔ 공개 내용 비교 ---------- */
+    function listDiff(draftList, publishedList) {
+      const d = { added: 0, changed: 0, removed: 0 };
+      const pubMap = new Map();
+      publishedList.forEach(function (x) { pubMap.set(x.id, x); });
+      const draftIds = new Map();
+      draftList.forEach(function (x) {
+        draftIds.set(x.id, true);
+        const p = pubMap.get(x.id);
+        if (!p) d.added += 1;
+        else if (JSON.stringify(p) !== JSON.stringify(x)) d.changed += 1;
+      });
+      publishedList.forEach(function (x) {
+        if (!draftIds.has(x.id)) d.removed += 1;
+      });
+      return d;
+    }
+
+    function draftSummary() {
+      if (!draft) return null;
+      const pub = publishedContent();
+      const s = {
+        notices: listDiff(draft.notices, pub.notices),
+        products: listDiff(draft.products, pub.products),
+        stories: listDiff(draft.stories, pub.stories),
+        site: JSON.stringify(draft.site) !== JSON.stringify(pub.site)
+      };
+      s.total = s.notices.added + s.notices.changed + s.notices.removed +
+        s.products.added + s.products.changed + s.products.removed +
+        s.stories.added + s.stories.changed + s.stories.removed +
+        (s.site ? 1 : 0);
+      return s;
+    }
+
+    function summaryLine(s) {
+      if (!s || !s.total) return "";
+      const parts = [];
+      const push = function (label, d) {
+        const bits = [];
+        if (d.added) bits.push(d.added + "건 추가");
+        if (d.changed) bits.push(d.changed + "건 수정");
+        if (d.removed) bits.push(d.removed + "건 삭제");
+        if (bits.length) parts.push(label + " " + bits.join(" · "));
+      };
+      push("공지", s.notices);
+      push("품목", s.products);
+      push("스토리", s.stories);
+      if (s.site) parts.push("회사 정보 수정");
+      return parts.join(" / ");
+    }
+
+    /* ---------- 공개 화면 렌더 ---------- */
+    function renderAll() {
+      renderSite();
+      renderProducts();
+      renderBiz();
+      renderStories();
+      renderNotices();
+      renderPreviewBar();
     }
 
     function renderSite() {
-      const site = readStore(LS_KEYS.site, DEFAULT_SITE);
+      const site = content().site;
       document.getElementById("hdr-company").textContent = site.company;
       document.getElementById("ftr-company").textContent = site.company;
       document.getElementById("hero-tel-text").textContent = site.tel;
@@ -1022,25 +1347,33 @@
       document.getElementById("adm-s-hours").value = site.hours;
     }
 
-    function renderProducts() {
-      const products = readStore(LS_KEYS.products, DEFAULT_PRODUCTS).filter(p => p.active !== false);
-      const cats = ["전체", "소주", "국산·수입 맥주", "생맥주(케그)", "위스키·양주", "와인·사케", "하이볼·음료"];
-      document.getElementById("cat-pills").innerHTML = cats.map(c =>
-        `<button class="pill ${c === currentCat ? "active" : ""}" onclick="selectCat('${c}')">${c}</button>`
-      ).join("");
+    function emptyNote(text) {
+      const msg = PUBLISHED_ERROR
+        ? "내용을 불러오지 못했습니다. 잠시 후 새로고침해 주세요. (문의 054-859-1415)"
+        : text;
+      return '<p style="margin:0; color:' + (PUBLISHED_ERROR ? "var(--danger)" : "var(--ink-muted)") +
+        '; font-size:13.5px;">' + msg + "</p>";
+    }
 
-      const filtered = currentCat === "전체" ? products : products.filter(p => p.cat === currentCat);
+    function renderProducts() {
+      const products = content().products.filter(function (p) { return p.active !== false; });
+      document.getElementById("cat-pills").innerHTML = CATS.map(function (c) {
+        return '<button class="pill ' + (c === currentCat ? "active" : "") + '" onclick="selectCat(\'' + c + '\')">' + c + "</button>";
+      }).join("");
+
+      const filtered = currentCat === "전체" ? products : products.filter(function (p) { return p.cat === currentCat; });
       document.getElementById("product-grid").innerHTML = filtered.length
-        ? filtered.map(p => `
-            <article class="product-card">
-              <div class="product-top">
-                <span class="product-cat">${escapeHtml(p.cat)}</span>
-              </div>
-              <div class="product-name">${escapeHtml(p.name)}</div>
-              <div class="product-desc">${escapeHtml(p.desc)}</div>
-            </article>
-          `).join("")
-        : `<p style="color:var(--ink-muted); font-size:13.5px;">해당 분류에 등록된 품목이 아직 없습니다.</p>`;
+        ? filtered.map(function (p) {
+            return '' +
+              '<article class="product-card">' +
+                '<div class="product-top">' +
+                  '<span class="product-cat">' + escapeHtml(p.cat) + "</span>" +
+                "</div>" +
+                '<div class="product-name">' + escapeHtml(p.name) + "</div>" +
+                '<div class="product-desc">' + escapeHtml(p.desc) + "</div>" +
+              "</article>";
+          }).join("")
+        : emptyNote("이 분류에 등록된 취급 품목이 아직 없습니다.");
     }
 
     function selectCat(cat) {
@@ -1050,15 +1383,14 @@
 
     function renderBiz() {
       const keys = Object.keys(BIZ_GUIDES);
-      document.getElementById("biz-pills").innerHTML = keys.map(k =>
-        `<button class="pill ${k === currentBiz ? "active" : ""}" onclick="selectBiz('${k}')">${k}</button>`
-      ).join("");
+      document.getElementById("biz-pills").innerHTML = keys.map(function (k) {
+        return '<button class="pill ' + (k === currentBiz ? "active" : "") + '" onclick="selectBiz(\'' + k + '\')">' + k + "</button>";
+      }).join("");
       const g = BIZ_GUIDES[currentBiz];
-      document.getElementById("biz-panel").innerHTML = `
-        <h3 style="margin:0 0 4px; font-size:16.5px;">${g.title}</h3>
-        <p style="margin:0; font-size:13.5px; color:var(--ink-muted);">${g.summary}</p>
-        <ul>${g.items.map(it => `<li>${it}</li>`).join("")}</ul>
-      `;
+      document.getElementById("biz-panel").innerHTML =
+        '<h3 style="margin:0 0 4px; font-size:16.5px;">' + g.title + "</h3>" +
+        '<p style="margin:0; font-size:13.5px; color:var(--ink-muted);">' + g.summary + "</p>" +
+        "<ul>" + g.items.map(function (it) { return "<li>" + it + "</li>"; }).join("") + "</ul>";
     }
 
     function selectBiz(biz) {
@@ -1067,40 +1399,79 @@
     }
 
     function renderStories() {
-      const stories = readStore(LS_KEYS.stories, DEFAULT_STORIES);
-      const box = document.getElementById("story-list");
-      box.innerHTML = stories.length
-        ? stories.map(s => `
-            <article class="card">
-              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px;">
-                <span class="card-tag" style="margin:0;">${escapeHtml(s.tag || "주류상식")}</span>
-                <span class="notice-date">${escapeHtml(s.date || "")}</span>
-              </div>
-              <h3>${escapeHtml(s.title)}</h3>
-              <p>${escapeHtml(s.body)}</p>
-            </article>
-          `).join("")
-        : `<p style="color:var(--ink-muted); font-size:13.5px;">등록된 주류 상식이 아직 없습니다.</p>`;
+      const stories = content().stories;
+      document.getElementById("story-list").innerHTML = stories.length
+        ? stories.map(function (s) {
+            return '' +
+              '<article class="card">' +
+                '<div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px;">' +
+                  '<span class="card-tag" style="margin:0;">' + escapeHtml(s.tag || "주류상식") + "</span>" +
+                  '<span class="notice-date">' + escapeHtml(s.date || "") + "</span>" +
+                "</div>" +
+                "<h3>" + escapeHtml(s.title) + "</h3>" +
+                "<p>" + escapeHtml(s.body) + "</p>" +
+              "</article>";
+          }).join("")
+        : emptyNote("아직 등록된 주류 상식이 없습니다.");
     }
 
     function renderNotices() {
-      const notices = readStore(LS_KEYS.notices, DEFAULT_NOTICES);
-      const box = document.getElementById("notice-list");
-      box.innerHTML = notices.length
-        ? notices.map(n => `
-            <div class="notice-item">
-              <div>
-                <div class="notice-title">${escapeHtml(n.title)}</div>
-                <div class="notice-body">${escapeHtml(n.body)}</div>
-              </div>
-              <span class="notice-date">${escapeHtml(n.date)}</span>
-            </div>
-          `).join("")
-        : `<p style="margin:0; color:var(--ink-muted); font-size:13.5px;">등록된 공지사항이 없습니다.</p>`;
+      const notices = content().notices;
+      document.getElementById("notice-list").innerHTML = notices.length
+        ? notices.map(function (n) {
+            return '' +
+              '<div class="notice-item">' +
+                "<div>" +
+                  '<div class="notice-title">' + escapeHtml(n.title) + "</div>" +
+                  '<div class="notice-body">' + escapeHtml(n.body) + "</div>" +
+                "</div>" +
+                '<span class="notice-date">' + escapeHtml(n.date) + "</span>" +
+              "</div>";
+          }).join("")
+        : emptyNote("아직 등록된 공지사항이 없습니다.");
     }
 
-    let lastConsultMsg = "";
+    function renderPreviewBar() {
+      const bar = document.getElementById("preview-bar");
+      const s = draftSummary();
+      const on = !!(previewDraft && s && s.total > 0);
+      bar.classList.toggle("hidden", !on);
+      if (on) {
+        document.getElementById("preview-bar-text").textContent =
+          "내 초안 미리보기 중 · 방문자에게는 아직 보이지 않습니다 (" + summaryLine(s) + ")";
+      }
+    }
 
+    /* ---------- 모드 전환 ---------- */
+    function setMode(mode) {
+      currentMode = mode === "admin" ? "admin" : "public";
+      const isAdmin = currentMode === "admin";
+      if (isAdmin) previewDraft = true;
+      document.getElementById("view-public").classList.toggle("hidden", isAdmin);
+      document.getElementById("view-admin").classList.toggle("hidden", !isAdmin);
+      document.getElementById("btn-mode-public").classList.toggle("active", !isAdmin);
+      document.getElementById("btn-mode-admin").classList.toggle("active", isAdmin);
+      try { sessionStorage.setItem("andong_mode", currentMode); } catch (e) {}
+      renderSite();
+      renderProducts();
+      renderStories();
+      renderNotices();
+      renderPreviewBar();
+      if (isAdmin) renderAdmin();
+      window.scrollTo(0, 0);
+    }
+
+    function showPublished() {
+      previewDraft = false;
+      renderSite();
+      renderProducts();
+      renderStories();
+      renderNotices();
+      renderPreviewBar();
+      showToast("실제 방문자 화면입니다.");
+    }
+
+    /* ---------- 상담 신청 ---------- */
     function submitConsult(e) {
       e.preventDefault();
       const store = document.getElementById("f-store").value.trim();
@@ -1112,13 +1483,18 @@
       const inquiries = readStore(LS_KEYS.inquiries, []);
       inquiries.unshift({
         id: "inq_" + Date.now(),
-        store, region, biz, phone, memo,
+        store: store,
+        region: region,
+        biz: biz,
+        phone: phone,
+        memo: memo,
         status: "신규",
-        createdAt: new Date().toISOString().slice(0, 10)
+        createdAt: todayISO()
       });
       writeStore(LS_KEYS.inquiries, inquiries);
 
-      lastConsultMsg = `[안동주류판매 납품상담]\n상호: ${store}\n지역: ${region}\n업종: ${biz}\n연락처: ${phone}\n내용: ${memo || "상담 요청"}`;
+      lastConsultMsg = "[안동주류판매 납품상담]\n상호: " + store + "\n지역: " + region + "\n업종: " + biz +
+        "\n연락처: " + phone + "\n내용: " + (memo || "상담 요청");
       document.getElementById("consult-fallback").classList.remove("hidden");
       showToast("문자 작성 화면으로 연결합니다!");
       window.location.href = "sms:010-3544-9852?body=" + encodeURIComponent(lastConsultMsg);
@@ -1126,203 +1502,344 @@
 
     function copyConsultMsg() {
       if (!lastConsultMsg) return;
-      if (navigator.clipboard) {
-        navigator.clipboard.writeText(lastConsultMsg).then(() => showToast("상담 내용을 복사했어요!"));
+      copyText(lastConsultMsg, "상담 내용을 복사했어요!");
+    }
+
+    /* ---------- 복사 도우미 ---------- */
+    function copyText(text, okMsg) {
+      const done = function () { showToast(okMsg); };
+      const fail = function () { showToast("복사에 실패했어요. JSON 칸을 길게 눌러 직접 복사해 주세요."); };
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(text).then(done).catch(function () { fallbackCopy(text, done, fail); });
+      } else {
+        fallbackCopy(text, done, fail);
       }
     }
 
+    function fallbackCopy(text, done, fail) {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.top = "-1000px";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      let ok = false;
+      try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+      document.body.removeChild(ta);
+      if (ok) done(); else fail();
+    }
+
+    /* ---------- 관리 모드: 공개 · 반영 ---------- */
+    function draftJson() {
+      const c = draft || content();
+      return JSON.stringify({
+        version: Math.max(1, (PUBLISHED && PUBLISHED.version) || 1),
+        updated: todayISO(),
+        site: c.site,
+        notices: c.notices,
+        products: c.products,
+        stories: c.stories
+      }, null, 2);
+    }
+
+    function publishRequestText() {
+      const s = draftSummary();
+      const lines = [];
+      lines.push("[안동주류판매(주) 홈페이지 반영 요청]");
+      lines.push("공개 홈페이지 원본 데이터(data.json)에 아래 초안을 반영해 주세요.");
+      lines.push("변경 내용: " + (s && s.total ? summaryLine(s) : "없음 (현재 홈페이지와 같은 내용)"));
+      lines.push("초안 저장: " + (draft && draft.savedAt ? formatDateTime(draft.savedAt) : "-"));
+      lines.push("");
+      lines.push("----- 아래부터 data.json -----");
+      lines.push(draftJson());
+      return lines.join("\n");
+    }
+
+    function copyPublishRequest() {
+      copyText(publishRequestText(), "반영 요청을 복사했어요. 피여사 채팅에 붙여넣어 주세요!");
+    }
+
+    function copyDraftJson() {
+      copyText(draftJson(), "data.json 내용을 복사했어요.");
+    }
+
+    async function reloadContent() {
+      showToast("공개 내용을 다시 불러오는 중…");
+      await loadContent();
+      renderAll();
+      renderAdmin();
+      showToast(PUBLISHED_ERROR ? "공개 내용을 불러오지 못했어요." : "공개 내용을 새로 불러왔어요.");
+    }
+
+    function resetDraft() {
+      if (!draft) {
+        showToast("지울 초안이 없어요.");
+        return;
+      }
+      const s = draftSummary();
+      const msg = s && s.total
+        ? "내 초안을 지우고 지금 공개된 홈페이지 내용으로 되돌릴까요?\n(공개 중인 홈페이지는 바뀌지 않습니다.)"
+        : "저장된 초안을 지울까요?\n(공개 중인 홈페이지는 바뀌지 않습니다.)";
+      if (!window.confirm(msg)) return;
+      removeStore(LS_KEYS.draft);
+      draft = null;
+      previewDraft = false;
+      renderAll();
+      renderAdmin();
+      showToast("초안을 지웠어요. 공개 내용 그대로입니다.");
+    }
+
+    function renderPublishPanel() {
+      const statusEl = document.getElementById("adm-publish-status");
+      const countsEl = document.getElementById("adm-publish-counts");
+      const jsonEl = document.getElementById("adm-json-preview");
+
+      if (PUBLISHED_ERROR) {
+        statusEl.className = "publish-status error";
+        statusEl.textContent = "⚠️ 공개 내용(data.json)을 불러오지 못했습니다. [공개 내용 새로고침]을 눌러 주세요.";
+      } else {
+        statusEl.className = "publish-status";
+        statusEl.innerHTML = "지금 공개 중: <strong>data.json</strong>" +
+          (PUBLISHED && PUBLISHED.updated ? " · 최종 수정 " + escapeHtml(PUBLISHED.updated) : "") +
+          " (공지 " + (PUBLISHED ? PUBLISHED.notices.length : 0) + " · 품목 " +
+          (PUBLISHED ? PUBLISHED.products.length : 0) + " · 스토리 " +
+          (PUBLISHED ? PUBLISHED.stories.length : 0) + ")";
+      }
+
+      const s = draftSummary();
+      if (!s) {
+        countsEl.textContent = "아직 초안이 없습니다. 아래 3~6번에서 내용을 고치면 초안이 만들어집니다.";
+      } else if (!s.total) {
+        countsEl.textContent = "초안 변경 없음 — 지금 홈페이지와 같은 내용입니다.";
+      } else {
+        countsEl.innerHTML = "내 초안: <strong>" + escapeHtml(summaryLine(s)) + "</strong>" +
+          (draft && draft.savedAt ? " · 저장 " + escapeHtml(formatDateTime(draft.savedAt)) : "") +
+          (draft && draft.migrated ? " · 이전 버전 편집 내용을 옮겨 왔습니다" : "");
+      }
+
+      jsonEl.textContent = draft ? draftJson() : "아직 초안이 없습니다.";
+    }
+
     function renderAdmin() {
+      renderPublishPanel();
+      renderInquiries();
+      renderAdminNotices();
+      renderAdminProducts();
+      renderAdminStories();
+    }
+
+    function renderInquiries() {
       const inquiries = readStore(LS_KEYS.inquiries, []);
       document.getElementById("adm-inq-count").textContent = inquiries.length;
       document.getElementById("adm-inq-list").innerHTML = inquiries.length
-        ? inquiries.map(inq => `
-            <div class="notice-item" style="flex-direction:column;">
-              <div style="display:flex; width:100%; justify-content:space-between; align-items:center; gap:8px;">
-                <strong>${escapeHtml(inq.store)} · ${escapeHtml(inq.region)} (${escapeHtml(inq.biz)})</strong>
-                <span class="status-badge ${inq.status === "완료" ? "done" : "new"}">${escapeHtml(inq.status)}</span>
-              </div>
-              <div class="notice-body">연락처: ${escapeHtml(inq.phone)} · 접수일: ${escapeHtml(inq.createdAt)}</div>
-              <div class="notice-body">${escapeHtml(inq.memo || "별도 메모 없음")}</div>
-              <div class="row-actions">
-                <button class="btn btn-outline btn-sm" onclick="setInqStatus('${inq.id}', '상담중')">상담중</button>
-                <button class="btn btn-outline btn-sm" onclick="setInqStatus('${inq.id}', '완료')">완료</button>
-                <button class="btn btn-outline btn-sm" style="color:var(--danger);" onclick="deleteInq('${inq.id}')">삭제</button>
-              </div>
-            </div>
-          `).join("")
-        : `<p style="margin:0; color:var(--ink-muted); font-size:13.5px;">아직 접수된 상담 내역이 없습니다.</p>`;
+        ? inquiries.map(function (inq) {
+            return '' +
+              '<div class="notice-item" style="flex-direction:column;">' +
+                '<div style="display:flex; width:100%; justify-content:space-between; align-items:center; gap:8px;">' +
+                  "<strong>" + escapeHtml(inq.store) + " · " + escapeHtml(inq.region) + " (" + escapeHtml(inq.biz) + ")</strong>" +
+                  '<span class="status-badge ' + (inq.status === "완료" ? "done" : "new") + '">' + escapeHtml(inq.status) + "</span>" +
+                "</div>" +
+                '<div class="notice-body">연락처: ' + escapeHtml(inq.phone) + " · 접수일: " + escapeHtml(inq.createdAt) + "</div>" +
+                '<div class="notice-body">' + escapeHtml(inq.memo || "별도 메모 없음") + "</div>" +
+                '<div class="row-actions">' +
+                  '<button class="btn btn-outline btn-sm" onclick="setInqStatus(\'' + inq.id + "', '상담중')\">상담중</button>" +
+                  '<button class="btn btn-outline btn-sm" onclick="setInqStatus(\'' + inq.id + "', '완료')\">완료</button>" +
+                  '<button class="btn btn-outline btn-sm" style="color:var(--danger);" onclick="deleteInq(\'' + inq.id + '\')">삭제</button>' +
+                "</div>" +
+              "</div>";
+          }).join("")
+        : '<p style="margin:0; color:var(--ink-muted); font-size:13.5px;">이 브라우저에 기록된 상담 내역이 없습니다. (실제 접수는 문자로 확인)</p>';
+    }
 
-      const notices = readStore(LS_KEYS.notices, DEFAULT_NOTICES);
-      document.getElementById("adm-notice-list").innerHTML = notices.map(n => `
-        <div class="notice-item">
-          <div>
-            <div class="notice-title">${escapeHtml(n.title)} <span style="font-weight:400; color:var(--ink-muted); font-size:12px;">(${escapeHtml(n.date)})</span></div>
-            <div class="notice-body">${escapeHtml(n.body)}</div>
-          </div>
-          <button class="btn btn-outline btn-sm" style="color:var(--danger);" onclick="deleteNotice('${n.id}')">삭제</button>
-        </div>
-      `).join("");
+    function renderAdminNotices() {
+      const notices = (draft || publishedContent()).notices;
+      document.getElementById("adm-notice-list").innerHTML = notices.length
+        ? notices.map(function (n) {
+            return '' +
+              '<div class="notice-item">' +
+                "<div>" +
+                  '<div class="notice-title">' + escapeHtml(n.title) +
+                    ' <span style="font-weight:400; color:var(--ink-muted); font-size:12px;">(' + escapeHtml(n.date) + ")</span></div>" +
+                  '<div class="notice-body">' + escapeHtml(n.body) + "</div>" +
+                "</div>" +
+                '<button class="btn btn-outline btn-sm" style="color:var(--danger);" onclick="deleteNotice(\'' + n.id + '\')">초안에서 삭제</button>' +
+              "</div>";
+          }).join("")
+        : '<p style="margin:0; color:var(--ink-muted); font-size:13.5px;">초안에 공지가 없습니다.</p>';
+    }
 
-      const products = readStore(LS_KEYS.products, DEFAULT_PRODUCTS);
-      document.getElementById("adm-product-list").innerHTML = products.map(p => `
-        <div class="notice-item">
-          <div>
-            <div class="notice-title">[${escapeHtml(p.cat)}] ${escapeHtml(p.name)} ${p.active === false ? '<span class="status-badge">숨김</span>' : ''}</div>
-            <div class="notice-body">${escapeHtml(p.desc)}</div>
-          </div>
-          <div style="display:flex; gap:6px; flex-shrink:0;">
-            <button class="btn btn-outline btn-sm" onclick="toggleProduct('${p.id}')">${p.active === false ? '표시' : '숨김'}</button>
-            <button class="btn btn-outline btn-sm" style="color:var(--danger);" onclick="deleteProduct('${p.id}')">삭제</button>
-          </div>
-        </div>
-      `).join("");
+    function renderAdminProducts() {
+      const products = (draft || publishedContent()).products;
+      document.getElementById("adm-product-list").innerHTML = products.length
+        ? products.map(function (p) {
+            return '' +
+              '<div class="notice-item">' +
+                "<div>" +
+                  '<div class="notice-title">[' + escapeHtml(p.cat) + "] " + escapeHtml(p.name) +
+                    (p.active === false ? ' <span class="status-badge">숨김</span>' : "") + "</div>" +
+                  '<div class="notice-body">' + escapeHtml(p.desc) + "</div>" +
+                "</div>" +
+                '<div style="display:flex; gap:6px; flex-shrink:0;">' +
+                  '<button class="btn btn-outline btn-sm" onclick="toggleProduct(\'' + p.id + '\')">' + (p.active === false ? "표시" : "숨김") + "</button>" +
+                  '<button class="btn btn-outline btn-sm" style="color:var(--danger);" onclick="deleteProduct(\'' + p.id + '\')">삭제</button>' +
+                "</div>" +
+              "</div>";
+          }).join("")
+        : '<p style="margin:0; color:var(--ink-muted); font-size:13.5px;">초안에 품목이 없습니다.</p>';
+    }
 
-      const stories = readStore(LS_KEYS.stories, DEFAULT_STORIES);
-      document.getElementById("adm-story-list").innerHTML = stories.map(s => `
-        <div class="notice-item">
-          <div>
-            <div class="notice-title">[${escapeHtml(s.tag || "주류상식")}] ${escapeHtml(s.title)} <span style="font-weight:400; color:var(--ink-muted); font-size:12px;">(${escapeHtml(s.date)})</span></div>
-            <div class="notice-body">${escapeHtml(s.body)}</div>
-          </div>
-          <button class="btn btn-outline btn-sm" style="color:var(--danger);" onclick="deleteStory('${s.id}')">삭제</button>
-        </div>
-      `).join("");
+    function renderAdminStories() {
+      const stories = (draft || publishedContent()).stories;
+      document.getElementById("adm-story-list").innerHTML = stories.length
+        ? stories.map(function (s) {
+            return '' +
+              '<div class="notice-item">' +
+                "<div>" +
+                  '<div class="notice-title">[' + escapeHtml(s.tag || "주류상식") + "] " + escapeHtml(s.title) +
+                    ' <span style="font-weight:400; color:var(--ink-muted); font-size:12px;">(' + escapeHtml(s.date) + ")</span></div>" +
+                  '<div class="notice-body">' + escapeHtml(s.body) + "</div>" +
+                "</div>" +
+                '<button class="btn btn-outline btn-sm" style="color:var(--danger);" onclick="deleteStory(\'' + s.id + '\')">초안에서 삭제</button>' +
+              "</div>";
+          }).join("")
+        : '<p style="margin:0; color:var(--ink-muted); font-size:13.5px;">초안에 스토리가 없습니다.</p>';
+    }
+
+    /* ---------- 관리 모드: 편집 동작 (모두 초안에만 저장) ---------- */
+    function afterDraftEdit(msg) {
+      saveDraft();
+      renderSite();
+      renderProducts();
+      renderStories();
+      renderNotices();
+      renderPreviewBar();
+      renderAdmin();
+      showToast(msg);
     }
 
     function setInqStatus(id, status) {
-      const list = readStore(LS_KEYS.inquiries, []).map(x => x.id === id ? { ...x, status } : x);
+      const list = readStore(LS_KEYS.inquiries, []).map(function (x) {
+        return x.id === id ? Object.assign({}, x, { status: status }) : x;
+      });
       writeStore(LS_KEYS.inquiries, list);
-      renderAdmin();
+      renderInquiries();
       showToast("상담 상태를 변경했어요.");
     }
 
     function deleteInq(id) {
-      const list = readStore(LS_KEYS.inquiries, []).filter(x => x.id !== id);
+      const list = readStore(LS_KEYS.inquiries, []).filter(function (x) { return x.id !== id; });
       writeStore(LS_KEYS.inquiries, list);
-      renderAdmin();
+      renderInquiries();
       showToast("상담 내역을 삭제했어요.");
     }
 
     function addNotice(e) {
       e.preventDefault();
-      const list = readStore(LS_KEYS.notices, DEFAULT_NOTICES);
-      list.unshift({
+      const d = ensureDraft();
+      d.notices.unshift({
         id: "n_" + Date.now(),
         title: document.getElementById("adm-n-title").value.trim(),
-        date: document.getElementById("adm-n-date").value.trim(),
+        date: document.getElementById("adm-n-date").value.trim() || todayISO(),
         body: document.getElementById("adm-n-body").value.trim()
       });
-      writeStore(LS_KEYS.notices, list);
       e.target.reset();
-      document.getElementById("adm-n-date").value = new Date().toISOString().slice(0, 10);
-      renderNotices();
-      renderAdmin();
-      showToast("공지가 등록됐어요.");
+      document.getElementById("adm-n-date").value = todayISO();
+      afterDraftEdit("공지를 초안에 담았어요");
     }
 
     function deleteNotice(id) {
-      const list = readStore(LS_KEYS.notices, DEFAULT_NOTICES).filter(x => x.id !== id);
-      writeStore(LS_KEYS.notices, list);
-      renderNotices();
-      renderAdmin();
-      showToast("공지를 삭제했어요.");
+      const d = ensureDraft();
+      d.notices = d.notices.filter(function (x) { return x.id !== id; });
+      afterDraftEdit("공지를 초안에서 뺐어요");
     }
 
     function addProduct(e) {
       e.preventDefault();
-      const list = readStore(LS_KEYS.products, DEFAULT_PRODUCTS);
-      list.push({
+      const d = ensureDraft();
+      d.products.push({
         id: "p_" + Date.now(),
         cat: document.getElementById("adm-p-cat").value,
         name: document.getElementById("adm-p-name").value.trim(),
         desc: document.getElementById("adm-p-desc").value.trim(),
         active: true
       });
-      writeStore(LS_KEYS.products, list);
       e.target.reset();
-      renderProducts();
-      renderAdmin();
-      showToast("취급 품목이 추가됐어요.");
+      afterDraftEdit("품목을 초안에 담았어요");
     }
 
     function toggleProduct(id) {
-      const list = readStore(LS_KEYS.products, DEFAULT_PRODUCTS).map(x =>
-        x.id === id ? { ...x, active: x.active === false } : x
-      );
-      writeStore(LS_KEYS.products, list);
-      renderProducts();
-      renderAdmin();
+      const d = ensureDraft();
+      d.products = d.products.map(function (x) {
+        return x.id === id ? Object.assign({}, x, { active: x.active === false }) : x;
+      });
+      afterDraftEdit("품목 표시를 바꿨어요");
     }
 
     function deleteProduct(id) {
-      const list = readStore(LS_KEYS.products, DEFAULT_PRODUCTS).filter(x => x.id !== id);
-      writeStore(LS_KEYS.products, list);
-      renderProducts();
-      renderAdmin();
-      showToast("품목을 삭제했어요.");
+      const d = ensureDraft();
+      d.products = d.products.filter(function (x) { return x.id !== id; });
+      afterDraftEdit("품목을 초안에서 뺐어요");
     }
 
     function addStory(e) {
       e.preventDefault();
-      const list = readStore(LS_KEYS.stories, DEFAULT_STORIES);
-      list.unshift({
+      const d = ensureDraft();
+      d.stories.unshift({
         id: "st_" + Date.now(),
         title: document.getElementById("adm-st-title").value.trim(),
-        tag: document.getElementById("adm-st-tag").value.trim(),
+        tag: document.getElementById("adm-st-tag").value.trim() || "주류상식",
         body: document.getElementById("adm-st-body").value.trim(),
-        date: new Date().toISOString().slice(0, 10)
+        date: todayISO()
       });
-      writeStore(LS_KEYS.stories, list);
       e.target.reset();
       document.getElementById("adm-st-tag").value = "매장팁";
-      renderStories();
-      renderAdmin();
-      showToast("주류 상식 스토리가 등록됐어요.");
+      afterDraftEdit("스토리를 초안에 담았어요");
     }
 
     function deleteStory(id) {
-      const list = readStore(LS_KEYS.stories, DEFAULT_STORIES).filter(x => x.id !== id);
-      writeStore(LS_KEYS.stories, list);
-      renderStories();
-      renderAdmin();
-      showToast("스토리를 삭제했어요.");
+      const d = ensureDraft();
+      d.stories = d.stories.filter(function (x) { return x.id !== id; });
+      afterDraftEdit("스토리를 초안에서 뺐어요");
     }
 
     function saveSiteInfo(e) {
       e.preventDefault();
-      const current = readStore(LS_KEYS.site, DEFAULT_SITE);
-      const updated = {
-        ...current,
+      const d = ensureDraft();
+      d.site = {
+        company: d.site.company,
         tel: document.getElementById("adm-s-tel").value.trim(),
         area: document.getElementById("adm-s-area").value.trim(),
         hours: document.getElementById("adm-s-hours").value.trim()
       };
-      writeStore(LS_KEYS.site, updated);
-      renderSite();
-      showToast("회사 기본 정보가 저장됐어요.");
+      afterDraftEdit("회사 정보를 초안에 담았어요");
     }
 
-    function escapeHtml(str) {
-      return String(str)
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;")
-        .replace(/'/g, "&#39;");
+    /* ---------- 시작 ---------- */
+    async function loadContent() {
+      PUBLISHED_ERROR = false;
+      try {
+        const res = await fetch(CONTENT_URL, { cache: "no-store" });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        PUBLISHED = normalizeContent(await res.json());
+      } catch (err) {
+        PUBLISHED = clone(EMPTY_CONTENT);
+        PUBLISHED_ERROR = true;
+      }
     }
 
-    (function init() {
+    (async function init() {
       if (new URLSearchParams(location.search).get("admin") === "1") {
         document.getElementById("mode-switch").classList.remove("hidden");
       }
-      renderSite();
-      renderProducts();
-      renderBiz();
-      renderStories();
-      renderNotices();
+      document.getElementById("adm-n-date").value = todayISO();
+      await loadContent();
+      draft = loadDraftFromStore();
+      migrateLegacyDraft();
+      renderAll();
       try {
-        const savedMode = sessionStorage.getItem("andong_mode");
-        if (savedMode === "admin") setMode("admin");
+        if (sessionStorage.getItem("andong_mode") === "admin") setMode("admin");
       } catch (e) {}
     })();
   </script>
